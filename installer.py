@@ -119,7 +119,16 @@ def perform_install(enable_autostart, enable_shortcut, launch_now):
         create_shortcut(dst_exe, START_MENU_LNK, INSTALL_DIR)
 
     if launch_now:
-        subprocess.Popen([dst_exe], cwd=INSTALL_DIR, close_fds=True)
+        try:
+            os.startfile(dst_exe)
+        except Exception:
+            flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+            subprocess.Popen(
+                [dst_exe],
+                cwd=INSTALL_DIR,
+                creationflags=flags,
+                close_fds=True,
+            )
 
 
 def main():
