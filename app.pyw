@@ -20,11 +20,12 @@ import pystray
 
 from manager import DeviceManager
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
+IS_FROZEN = getattr(sys, "frozen", False)
+APP_DIR = os.path.dirname(os.path.abspath(sys.executable if IS_FROZEN else __file__))
 CONFIG_FILE = os.path.join(APP_DIR, "config.json")
 LOG_FILE = os.path.join(APP_DIR, "mouse_battery.log")
 REG_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-REG_APP_NAME = "MouseBatteryMonitor"
+REG_APP_NAME = "Mouse Battery Monitor" if IS_FROZEN else "MouseBatteryMonitor"
 LOCAL_AUTOSTART_DIR = os.path.join(
     os.environ.get("LOCALAPPDATA", os.path.expanduser("~")),
     "MouseBatteryMonitor",
@@ -81,35 +82,40 @@ def set_autostart(enable=True):
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REG_RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
             if enable:
-                pythonw_exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-                if not os.path.exists(pythonw_exe):
-                    pythonw_exe = sys.executable
-                script_path = os.path.abspath(__file__)
-                work_dir = os.path.dirname(script_path)
+                if IS_FROZEN:
+                    cmd = f'"{os.path.abspath(sys.executable)}"'
+                    winreg.SetValueEx(key, REG_APP_NAME, 0, winreg.REG_SZ, cmd)
+                    log(f"Autostart registrado: {cmd}")
+                else:
+                    pythonw_exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+                    if not os.path.exists(pythonw_exe):
+                        pythonw_exe = sys.executable
+                    script_path = os.path.abspath(__file__)
+                    work_dir = os.path.dirname(script_path)
 
-                os.makedirs(LOCAL_AUTOSTART_DIR, exist_ok=True)
-                vbs_content = (
-                    'Set fso = CreateObject("Scripting.FileSystemObject")\r\n'
-                    'Set WshShell = CreateObject("WScript.Shell")\r\n'
-                    f'scriptPath = "{script_path}"\r\n'
-                    f'pythonwExe = "{pythonw_exe}"\r\n'
-                    f'workDir = "{work_dir}"\r\n'
-                    'Dim i\r\n'
-                    'For i = 1 To 45\r\n'
-                    '    If fso.FileExists(scriptPath) Then Exit For\r\n'
-                    '    WScript.Sleep 2000\r\n'
-                    'Next\r\n'
-                    'If fso.FileExists(scriptPath) Then\r\n'
-                    '    WshShell.CurrentDirectory = workDir\r\n'
-                    '    WshShell.Run Chr(34) & pythonwExe & Chr(34) & " " & Chr(34) & scriptPath & Chr(34), 0, False\r\n'
-                    'End If\r\n'
-                )
-                with open(LOCAL_AUTOSTART_VBS, "w", encoding="utf-16") as f:
-                    f.write(vbs_content)
+                    os.makedirs(LOCAL_AUTOSTART_DIR, exist_ok=True)
+                    vbs_content = (
+                        'Set fso = CreateObject("Scripting.FileSystemObject")\r\n'
+                        'Set WshShell = CreateObject("WScript.Shell")\r\n'
+                        f'scriptPath = "{script_path}"\r\n'
+                        f'pythonwExe = "{pythonw_exe}"\r\n'
+                        f'workDir = "{work_dir}"\r\n'
+                        'Dim i\r\n'
+                        'For i = 1 To 45\r\n'
+                        '    If fso.FileExists(scriptPath) Then Exit For\r\n'
+                        '    WScript.Sleep 2000\r\n'
+                        'Next\r\n'
+                        'If fso.FileExists(scriptPath) Then\r\n'
+                        '    WshShell.CurrentDirectory = workDir\r\n'
+                        '    WshShell.Run Chr(34) & pythonwExe & Chr(34) & " " & Chr(34) & scriptPath & Chr(34), 0, False\r\n'
+                        'End If\r\n'
+                    )
+                    with open(LOCAL_AUTOSTART_VBS, "w", encoding="utf-16") as f:
+                        f.write(vbs_content)
 
-                cmd = f'wscript.exe "{LOCAL_AUTOSTART_VBS}"'
-                winreg.SetValueEx(key, REG_APP_NAME, 0, winreg.REG_SZ, cmd)
-                log(f"Autostart registrado: {cmd}")
+                    cmd = f'wscript.exe "{LOCAL_AUTOSTART_VBS}"'
+                    winreg.SetValueEx(key, REG_APP_NAME, 0, winreg.REG_SZ, cmd)
+                    log(f"Autostart registrado: {cmd}")
             else:
                 try:
                     winreg.DeleteValue(key, REG_APP_NAME)
@@ -497,11 +503,15 @@ class MouseBatteryApp:
         app_path_norm = os.path.normcase(os.path.abspath(__file__))
         for p in psutil.process_iter(["pid", "name", "cmdline"]):
             try:
-                if p.info["pid"] != my_pid and p.info["name"] and "python" in p.info["name"].lower():
-                    cmd = " ".join(p.info.get("cmdline") or [])
-                    if app_path_norm in os.path.normcase(cmd):
-                        log(f"Finalizando instância anterior (PID {p.info['pid']})")
-                        p.terminate()
+                if p.info["pid"] == my_pid:
+                    continue
+                pname = (p.info.get("name") or "").lower()
+                cmd = " ".join(p.info.get("cmdline") or [])
+                if "mousebatterymonitor.exe" in pname or (
+                    "python" in pname and app_path_norm in os.path.normcase(cmd)
+                ):
+                    log(f"Finalizando instância anterior (PID {p.info['pid']})")
+                    p.terminate()
             except Exception:
                 pass
 

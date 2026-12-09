@@ -25,17 +25,33 @@ A interface (`app.pyw`) é totalmente desacoplada dos protocolos dos mouses. Cad
 - **Notificações nativas do Windows**: alertas de bateria baixa (`<= 20%`), crítica (`<= 10%`) e carga completa (`100%`).
 - **Coexistência com softwares oficiais**: abre interfaces HID em modo compartilhado (`FILE_SHARE_READ | FILE_SHARE_WRITE`).
 
-## Instalação Rápida (Windows)
-1. Tenha o **Python 3.10+** instalado (com **Add Python to PATH** marcado).
-2. Execute **`Instalar Monitor.bat`**. Ele vai:
-   - Instalar as dependências (`pystray`, `pillow`, `psutil`).
-   - Registrar a inicialização automática com o Windows.
-   - Iniciar o monitor imediatamente na bandeja do sistema.
+## Instalação e Desinstalação (Executável GUI)
 
-## Uso Manual e Desinstalação
+### Gerando os executáveis
+1. Instale as dependências (incluindo PyInstaller):
+   ```powershell
+   pip install -r requirements.txt pyinstaller
+   ```
+2. Execute o script de build:
+   ```powershell
+   python build.py
+   ```
+   Serão gerados na pasta `dist/`:
+   - `Instalar_MouseBatteryMonitor.exe`: instalador gráfico completo (empacota o monitor e o desinstalador).
+   - `MouseBatteryMonitor.exe`: executável principal do monitor.
+   - `Desinstalar_MouseBatteryMonitor.exe`: desinstalador gráfico.
+
+### Instalando
+- Execute **`Instalar_MouseBatteryMonitor.exe`**.
+- Ele instala em `%LOCALAPPDATA%\MouseBatteryMonitor`, registra a inicialização automática com o Windows (opcional), cria atalho no Menu Iniciar (opcional) e registra o programa em **Configurações > Aplicativos / Painel de Controle**.
+
+### Desinstalando
+- Desinstale normalmente pelo **Painel de Controle / Configurações do Windows**, ou execute **`Desinstalar_MouseBatteryMonitor.exe`**.
+- O desinstalador encerra o monitor, remove as chaves do Registro, apaga o atalho e limpa a pasta de instalação.
+
+## Uso via Python (sem compilar)
 - **Iniciar em segundo plano**: `Iniciar Monitor.vbs` ou `Iniciar Monitor.bat`.
 - **Parar o monitor**: botão direito no ícone -> **Sair**, ou execute `Parar Monitor.bat`.
-- **Desinstalar** (para o processo, remove autostart do Registro e limpa logs/config): execute **`Desinstalar Monitor.bat`**.
 - **Testar leitura via terminal**:
   ```powershell
   python manager.py
@@ -47,6 +63,10 @@ Mouse Battery Monitor/
 ├── app.pyw                    # Bandeja do sistema, ícone, menu, notificações, autostart e watcher USB
 ├── manager.py                 # Detecta o mouse conectado e ativa o driver correspondente
 ├── hid_win.py                 # Enumeração HID e I/O overlapped/Feature nativo via Windows API (ctypes)
+├── installer.py               # Instalador gráfico (Tkinter)
+├── uninstaller.py             # Desinstalador gráfico (Tkinter)
+├── build.py                   # Gera ícone .ico e compila os 3 executáveis via PyInstaller
+├── version_info.txt           # Metadados de versão do Windows para o executável
 ├── drivers/
 │   ├── __init__.py            # Registro de drivers (REGISTERED_DRIVERS)
 │   ├── base.py                # Interface padrão BaseMouseDriver
@@ -55,11 +75,9 @@ Mouse Battery Monitor/
 ├── tools/
 │   ├── discover_mouse.py      # Lista interfaces HID relevantes no terminal
 │   └── mouse_diagnostico.py   # Ferramenta de diagnóstico (pode ser compilada em .exe portátil)
-├── Instalar Monitor.bat       # Instalador automático (dependências + autostart + execução)
-├── Desinstalar Monitor.bat    # Desinstalador (encerra processo + remove autostart + limpa estado)
 ├── Iniciar Monitor.vbs        # Inicializador silencioso (sem janela de console)
-├── Iniciar Monitor.bat        # Atalho para iniciar
-└── Parar Monitor.bat          # Encerra o monitor
+├── Iniciar Monitor.bat        # Atalho para iniciar via Python
+└── Parar Monitor.bat          # Encerra o monitor em execução
 ```
 
 ## Como adicionar um novo mouse ou marca
